@@ -62,22 +62,21 @@ const seasons: Record<string, string> = {
 };
 </script>
 <template>
-  <section class="panel flex items-center gap-4 p-5">
+  <section class="panel flex items-center gap-3 px-4 py-3">
     <div
-      class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
+      class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
     >
       <component
         :is="store.work?.noEpisodes ? Film : Tv"
-        class="size-6"
+        class="size-5"
         aria-hidden="true"
       />
     </div>
     <div class="min-w-0 flex-1">
-      <p class="section-eyebrow mb-1">選択中の作品</p>
-      <h2 class="truncate text-lg font-semibold">
+      <h2 class="truncate text-base font-semibold">
         {{ store.work?.title || '整理する作品を選択' }}
       </h2>
-      <p v-if="store.work" class="mt-1 text-xs text-muted-foreground">
+      <p v-if="store.work" class="text-xs text-muted-foreground">
         {{
           store.work
             ? `${store.work.seasonYear || ''}${seasons[store.work.seasonName || ''] || ''} · ${store.work.media} · ${store.work.episodesCount}エピソード`

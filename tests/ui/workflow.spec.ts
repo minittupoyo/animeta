@@ -16,9 +16,7 @@ test('sample preview, assignment edits and operation switches', async ({
   await page.getByRole('button', { name: 'プレビュー', exact: true }).click();
   await expect(page.getByText('4件の動画を処理できます')).toBeVisible();
   await expect(
-    page
-      .getByRole('cell')
-      .filter({ hasText: '→ 星をつなぐ旅 - 第01話 - 旅のはじまり.mkv' }),
+    page.getByText('→ 星をつなぐ旅 - 第01話 - 旅のはじまり.mkv'),
   ).toBeVisible();
   await page
     .getByRole('button', { name: '星をつなぐ旅 第01話.mkvの詳細を編集' })
@@ -31,9 +29,7 @@ test('sample preview, assignment edits and operation switches', async ({
   ).toBeDisabled();
   await page.getByRole('button', { name: 'プレビュー', exact: true }).click();
   await expect(
-    page
-      .getByRole('cell')
-      .filter({ hasText: '→ 星をつなぐ旅 - 第01話 - 新しい題名.mkv' }),
+    page.getByText('→ 星をつなぐ旅 - 第01話 - 新しい題名.mkv'),
   ).toBeVisible();
   await page.getByRole('switch', { name: 'タグを付与', exact: true }).click();
   await page.getByRole('switch', { name: 'リネーム', exact: true }).click();
@@ -319,4 +315,39 @@ test('history filename restoration confirms scope and updates the restored statu
   await expect(page.getByRole('status')).toContainText(
     '元のファイル名に戻しました',
   );
+});
+
+test('processing screen fits the window height on desktop sizes', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'サンプルで試す' }).click();
+  for (const size of [
+    { width: 1200, height: 800 },
+    { width: 960 + 200, height: 640 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.getByRole('button', { name: 'プレビュー', exact: true }).click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.documentElement.scrollHeight <= window.innerHeight,
+        ),
+      )
+      .toBe(true);
+  }
+  await page.screenshot({ path: 'test-results/animeta-fit.png' });
+});
+
+test('notices dismiss themselves after a few seconds', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'サンプルで試す' }).click();
+  await page.getByRole('button', { name: '自動マッチ', exact: true }).click();
+  const notice = page.getByRole('status');
+  await expect(notice).toContainText('マッチしました');
+  await page.clock.fastForward(2000);
+  await expect(notice).toBeVisible();
+  await page.clock.fastForward(5000);
+  await expect(notice).toHaveCount(0);
 });

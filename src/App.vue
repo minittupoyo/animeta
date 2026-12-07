@@ -47,6 +47,18 @@ function applyTheme() {
   );
 }
 watch(() => store.settings.theme, applyTheme, { immediate: true });
+let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+watch(
+  () => store.notice,
+  (text) => {
+    clearTimeout(noticeTimer);
+    if (text)
+      noticeTimer = setTimeout(
+        () => (store.notice = ''),
+        Math.max(5000, text.length * 150),
+      );
+  },
+);
 const pages = [
   { id: 'process' as const, label: '動画を整理', icon: Files },
   { id: 'history' as const, label: '処理履歴', icon: History },
@@ -95,6 +107,7 @@ onMounted(async () => {
   await store.init();
 });
 onUnmounted(() => {
+  clearTimeout(noticeTimer);
   cleanup.forEach((fn) => fn());
   systemTheme.removeEventListener('change', applyTheme);
 });
@@ -105,13 +118,13 @@ onUnmounted(() => {
     class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-card focus:p-3"
     >メインコンテンツへ</a
   >
-  <div class="flex min-h-screen">
-    <aside
-      class="fixed inset-y-0 left-0 z-20 flex w-48 flex-col border-r bg-card"
+  <div class="flex min-h-screen flex-col">
+    <header
+      class="sticky top-0 z-20 flex h-14 items-center gap-6 border-b bg-card px-6"
     >
-      <div class="flex items-center gap-2.5 px-6 pt-8 pb-9">
+      <div class="flex items-center gap-2.5">
         <div
-          class="size-8 rounded-lg bg-primary flex items-center justify-center text-white"
+          class="flex size-8 items-center justify-center rounded-lg bg-primary text-white"
         >
           <svg viewBox="0 0 24 24" class="size-5" aria-hidden="true">
             <path
@@ -125,69 +138,59 @@ onUnmounted(() => {
             <circle cx="19" cy="5" r="1.5" fill="currentColor" />
           </svg>
         </div>
-        <span class="text-xl font-semibold tracking-tight"
+        <span class="text-lg font-semibold tracking-tight"
           >animeta<span class="text-primary">.</span></span
         >
       </div>
-      <nav aria-label="メインナビゲーション" class="px-3 space-y-1">
+      <nav aria-label="メインナビゲーション" class="flex gap-1">
         <button
           v-for="item in pages"
           :key="item.id"
           :aria-current="store.page === item.id ? 'page' : undefined"
-          class="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm transition-colors"
+          class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors"
           :class="
             store.page === item.id
-              ? 'bg-primary/10 text-primary font-medium'
+              ? 'bg-primary/10 font-medium text-primary'
               : 'text-muted-foreground hover:bg-muted hover:text-foreground'
           "
           @click="store.page = item.id"
         >
-          <component :is="item.icon" class="size-[18px]" aria-hidden="true" />{{
+          <component :is="item.icon" class="size-4" aria-hidden="true" />{{
             item.label
           }}<span
             v-if="item.id === 'history' && store.history.length"
-            class="ml-auto text-xs"
+            class="text-xs"
             >{{ store.history.length }}</span
           ><span
             v-if="item.id === 'settings' && showSetup"
-            class="ml-auto size-1.5 rounded-full bg-primary"
+            class="size-1.5 rounded-full bg-primary"
             aria-label="接続設定が必要"
           />
         </button>
       </nav>
-      <div class="mt-auto px-4 pb-5">
-        <div class="rounded-lg border bg-background p-3">
-          <div class="flex items-center gap-2 text-xs font-medium">
-            <span
-              class="size-1.5 rounded-full"
-              :class="
-                store.auth.connected ? 'bg-emerald-500' : 'bg-muted-foreground'
-              "
-              aria-hidden="true"
-            />{{ store.auth.connected ? 'Annict 接続済み' : 'Annict 未接続' }}
-          </div>
-          <p
-            v-if="store.auth.username"
-            class="mt-2 text-xs text-muted-foreground"
-          >
-            {{ store.auth.username }}
-          </p>
-        </div>
-        <div
-          class="mt-4 flex items-center justify-between px-1 text-[10px] text-muted-foreground"
+      <div class="ml-auto flex items-center gap-2 text-xs font-medium">
+        <span
+          class="size-1.5 rounded-full"
+          :class="
+            store.auth.connected ? 'bg-emerald-500' : 'bg-muted-foreground'
+          "
+          aria-hidden="true"
+        />{{ store.auth.connected ? 'Annict 接続済み' : 'Annict 未接続'
+        }}<span v-if="store.auth.username" class="text-muted-foreground"
+          >· {{ store.auth.username }}</span
         >
-          <span>ANIMETA</span><span>v0.1.0</span>
-        </div>
       </div>
-    </aside>
-    <div class="ml-48 flex-1 min-w-0">
-      <main id="main-content" class="mx-auto max-w-[1360px] p-8 pb-32">
-        <div class="mb-7 flex items-start justify-between gap-4">
-          <div>
-            <h1 class="text-2xl font-semibold tracking-tight">
-              {{ titles[store.page] }}
-            </h1>
-          </div>
+    </header>
+    <div class="min-w-0 flex-1">
+      <main
+        id="main-content"
+        class="mx-auto flex max-w-[1440px] flex-col px-6 py-5"
+        :class="store.page === 'process' && 'min-[1100px]:h-[calc(100vh-56px)]'"
+      >
+        <div class="mb-4 flex items-center justify-between gap-4">
+          <h1 class="text-xl font-semibold tracking-tight">
+            {{ titles[store.page] }}
+          </h1>
           <div class="flex items-center gap-2">
             <Badge v-if="!desktop" variant="outline">サンプルモード</Badge>
             <Button
@@ -282,27 +285,78 @@ onUnmounted(() => {
               >接続を設定<ArrowRight aria-hidden="true"
             /></Button>
           </div>
-          <div class="space-y-5">
-            <WorkPicker /><VideoList />
-            <section class="panel p-5">
-              <div class="mb-4 flex items-center gap-2">
-                <FolderOpen class="size-4 text-primary" aria-hidden="true" />
-                <h2 class="font-semibold">出力の設定</h2>
-                <Badge
-                  v-if="store.settings.outputMode === 'replace'"
-                  variant="outline"
-                  class="ml-auto"
-                  >元動画を置き換え</Badge
-                >
-              </div>
-              <div
-                class="grid gap-5"
-                :class="
-                  store.settings.outputMode === 'copy'
-                    ? 'grid-cols-1 xl:grid-cols-2'
-                    : 'grid-cols-1'
-                "
-              >
+          <div
+            class="grid gap-4 min-[1100px]:min-h-0 min-[1100px]:flex-1 min-[1100px]:grid-cols-[minmax(0,1fr)_340px] min-[1100px]:grid-rows-[minmax(0,1fr)]"
+          >
+            <div class="flex min-w-0 flex-col gap-4 min-[1100px]:min-h-0">
+              <WorkPicker /><VideoList />
+            </div>
+            <aside
+              aria-label="実行設定"
+              class="panel scroll-area relative space-y-5 p-5 min-[1100px]:overflow-auto"
+            >
+              <section aria-label="処理内容">
+                <h2 class="mb-3 text-sm font-semibold">処理内容</h2>
+                <div class="space-y-3">
+                  <div class="flex items-center gap-2.5">
+                    <Switch
+                      id="rename-toggle"
+                      v-model="store.settings.rename"
+                      :disabled="store.locked"
+                    /><label
+                      for="rename-toggle"
+                      class="flex items-center gap-1.5 text-sm"
+                      ><FilePenLine
+                        class="size-3.5 text-muted-foreground"
+                        aria-hidden="true"
+                      />リネーム</label
+                    >
+                  </div>
+                  <div class="flex items-center gap-2.5">
+                    <Switch
+                      id="embed-toggle"
+                      v-model="store.settings.embed"
+                      :disabled="store.locked"
+                    /><label
+                      for="embed-toggle"
+                      class="flex items-center gap-1.5 text-sm"
+                      ><Tag
+                        class="size-3.5 text-muted-foreground"
+                        aria-hidden="true"
+                      />タグを付与</label
+                    >
+                  </div>
+                  <div class="flex items-center gap-2.5">
+                    <Switch
+                      id="remove-subtitles-toggle"
+                      v-model="store.settings.removeSubtitles"
+                      :disabled="store.locked"
+                    /><label for="remove-subtitles-toggle" class="text-sm"
+                      >字幕を削除</label
+                    >
+                  </div>
+                  <div class="flex items-center gap-2.5">
+                    <Switch
+                      id="remove-chapters-toggle"
+                      v-model="store.settings.removeChapters"
+                      :disabled="store.locked"
+                    /><label for="remove-chapters-toggle" class="text-sm"
+                      >チャプターを削除</label
+                    >
+                  </div>
+                </div>
+              </section>
+              <section aria-label="出力の設定" class="space-y-4 border-t pt-4">
+                <div class="flex items-center gap-2">
+                  <FolderOpen class="size-4 text-primary" aria-hidden="true" />
+                  <h2 class="text-sm font-semibold">出力の設定</h2>
+                  <Badge
+                    v-if="store.settings.outputMode === 'replace'"
+                    variant="outline"
+                    class="ml-auto"
+                    >元動画を置き換え</Badge
+                  >
+                </div>
                 <div v-if="store.settings.outputMode === 'copy'">
                   <label for="output-directory" class="field-label text-xs"
                     >出力先フォルダ</label
@@ -363,150 +417,26 @@ onUnmounted(() => {
                     class="text-xs"
                   />
                 </div>
-              </div>
-              <div
-                class="mt-5 flex flex-wrap items-center gap-x-7 gap-y-4 border-t pt-4"
-              >
-                <div class="flex items-center gap-2.5">
-                  <Switch
-                    id="rename-toggle"
-                    v-model="store.settings.rename"
-                    :disabled="store.locked"
-                  /><label
-                    for="rename-toggle"
-                    class="flex items-center gap-1.5 text-xs font-medium"
-                    ><FilePenLine
-                      class="size-3.5 text-muted-foreground"
-                      aria-hidden="true"
-                    />リネーム</label
-                  >
+              </section>
+              <section class="space-y-3 border-t pt-4" aria-label="実行">
+                <div>
+                  <p class="text-sm font-medium">
+                    {{
+                      store.preview
+                        ? `${store.readyRows.length}件の動画を処理できます`
+                        : `${store.selectedCount}件の動画を選択中`
+                    }}
+                  </p>
+                  <p class="mt-1 text-xs text-muted-foreground">
+                    {{
+                      store.preview
+                        ? `${store.excludedCount}件除外`
+                        : formatSize(store.totalBytes)
+                    }}
+                  </p>
                 </div>
-                <div class="flex items-center gap-2.5">
-                  <Switch
-                    id="embed-toggle"
-                    v-model="store.settings.embed"
-                    :disabled="store.locked"
-                  /><label
-                    for="embed-toggle"
-                    class="flex items-center gap-1.5 text-xs font-medium"
-                    ><Tag
-                      class="size-3.5 text-muted-foreground"
-                      aria-hidden="true"
-                    />タグを付与</label
-                  >
-                </div>
-                <div class="flex items-center gap-2.5">
-                  <Switch
-                    id="remove-subtitles-toggle"
-                    v-model="store.settings.removeSubtitles"
-                    :disabled="store.locked"
-                  /><label
-                    for="remove-subtitles-toggle"
-                    class="text-xs font-medium"
-                    >字幕を削除</label
-                  >
-                </div>
-                <div class="flex items-center gap-2.5">
-                  <Switch
-                    id="remove-chapters-toggle"
-                    v-model="store.settings.removeChapters"
-                    :disabled="store.locked"
-                  /><label
-                    for="remove-chapters-toggle"
-                    class="text-xs font-medium"
-                    >チャプターを削除</label
-                  >
-                </div>
-              </div>
-            </section>
-            <section v-if="store.job" class="panel p-5" aria-label="処理状況">
-              <div class="flex items-center justify-between gap-3">
-                <h2 class="font-semibold flex items-center gap-2">
-                  <LoaderCircle
-                    v-if="store.running"
-                    class="size-4 animate-spin text-primary"
-                    aria-hidden="true"
-                  /><CircleCheck
-                    v-else
-                    class="size-4 text-primary"
-                    aria-hidden="true"
-                  />{{
-                    store.running
-                      ? '動画を処理しています'
-                      : statusLabels[store.job.status]
-                  }}
-                </h2>
-                <span class="text-xs text-muted-foreground"
-                  >{{ completedItems }}件完了 /
-                  {{ store.executableCount }}件</span
-                >
-              </div>
-              <Progress
-                class="mt-4 h-1.5"
-                :model-value="store.overallProgress"
-                :aria-label="'動画処理の全体進捗'"
-              />
-              <div
-                class="mt-3 flex items-center gap-2 text-xs text-muted-foreground"
-              >
-                <span class="truncate flex-1">{{
-                  store.job.items.find(
-                    (i) => i.row.fileId === store.job?.currentItem,
-                  )?.row.inputName || ''
-                }}</span
-                ><Button
-                  v-if="store.running"
-                  variant="outline"
-                  size="sm"
-                  @click="store.cancelJob()"
-                  ><Square
-                    class="size-3"
-                    aria-hidden="true"
-                  />キャンセル</Button
-                ><Button
-                  v-else
-                  variant="ghost"
-                  size="sm"
-                  @click="store.page = 'history'"
-                  >履歴を確認<ArrowRight aria-hidden="true" /></Button
-                ><Button
-                  v-if="!store.running && completedItems"
-                  variant="ghost"
-                  size="sm"
-                  @click="
-                    reveal(
-                      store.job!.items.find((i) => i.status === 'success')!.row
-                        .outputPath,
-                    ).catch((e) => (store.error = String(e)))
-                  "
-                  ><ExternalLink
-                    class="size-3"
-                    aria-hidden="true"
-                  />出力を表示</Button
-                >
-              </div>
-            </section>
-            <div
-              class="fixed bottom-0 left-48 right-0 z-10 flex items-center justify-between gap-4 border-t bg-card px-8 py-4"
-            >
-              <div>
-                <p class="text-sm font-medium">
-                  {{
-                    store.preview
-                      ? `${store.readyRows.length}件の動画を処理できます`
-                      : `${store.selectedCount}件の動画を選択中`
-                  }}
-                </p>
-                <p class="mt-1 text-xs text-muted-foreground">
-                  {{
-                    store.preview
-                      ? `${store.excludedCount}件除外`
-                      : formatSize(store.totalBytes)
-                  }}
-                </p>
-              </div>
-              <div class="flex gap-2">
                 <Button
+                  class="w-full"
                   variant="outline"
                   :disabled="!canPreview"
                   @click="store.buildPreview()"
@@ -516,6 +446,7 @@ onUnmounted(() => {
                     aria-hidden="true"
                   /><Eye v-else aria-hidden="true" />プレビュー</Button
                 ><Button
+                  class="w-full"
                   :disabled="store.locked || !store.readyRows.length"
                   @click="store.startJob()"
                   ><Play class="size-4" aria-hidden="true" />{{
@@ -528,8 +459,78 @@ onUnmounted(() => {
                     store.readyRows.length
                   }}</span></Button
                 >
-              </div>
-            </div>
+              </section>
+              <section
+                v-if="store.job"
+                class="space-y-3 border-t pt-4"
+                aria-label="処理状況"
+              >
+                <div class="flex items-center justify-between gap-3">
+                  <h2 class="flex items-center gap-2 text-sm font-semibold">
+                    <LoaderCircle
+                      v-if="store.running"
+                      class="size-4 animate-spin text-primary"
+                      aria-hidden="true"
+                    /><CircleCheck
+                      v-else
+                      class="size-4 text-primary"
+                      aria-hidden="true"
+                    />{{
+                      store.running
+                        ? '動画を処理しています'
+                        : statusLabels[store.job.status]
+                    }}
+                  </h2>
+                  <span class="text-xs text-muted-foreground"
+                    >{{ completedItems }} / {{ store.executableCount }}件</span
+                  >
+                </div>
+                <Progress
+                  class="h-1.5"
+                  :model-value="store.overallProgress"
+                  :aria-label="'動画処理の全体進捗'"
+                />
+                <p class="truncate text-xs text-muted-foreground">
+                  {{
+                    store.job.items.find(
+                      (i) => i.row.fileId === store.job?.currentItem,
+                    )?.row.inputName || ''
+                  }}
+                </p>
+                <div class="flex flex-wrap gap-2">
+                  <Button
+                    v-if="store.running"
+                    variant="outline"
+                    size="sm"
+                    @click="store.cancelJob()"
+                    ><Square
+                      class="size-3"
+                      aria-hidden="true"
+                    />キャンセル</Button
+                  ><Button
+                    v-else
+                    variant="ghost"
+                    size="sm"
+                    @click="store.page = 'history'"
+                    >履歴を確認<ArrowRight aria-hidden="true" /></Button
+                  ><Button
+                    v-if="!store.running && completedItems"
+                    variant="ghost"
+                    size="sm"
+                    @click="
+                      reveal(
+                        store.job!.items.find((i) => i.status === 'success')!
+                          .row.outputPath,
+                      ).catch((e) => (store.error = String(e)))
+                    "
+                    ><ExternalLink
+                      class="size-3"
+                      aria-hidden="true"
+                    />出力を表示</Button
+                  >
+                </div>
+              </section>
+            </aside>
           </div>
         </template>
         <HistoryView v-else-if="store.page === 'history'" />
